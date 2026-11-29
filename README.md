@@ -1,11 +1,11 @@
 # From Circuits to Cloud: Taking Your First Step
 
 Build a personal profile page with a live visitor counter on AWS: a React app on
-S3 + CloudFront, an API on API Gateway + Lambda + DynamoDB, all made with Terraform
+S3 (static website hosting), an API on API Gateway + Lambda + DynamoDB, all made with Terraform
 and deployed by GitHub Actions.
 
 ```
-Browser ──HTTPS──> CloudFront ──> S3 bucket (React app)            Lab 1
+Browser ──HTTP──> S3 website bucket (React app)                      Lab 1
    └── JavaScript ──GET /count──> API Gateway ──> Lambda ──> DynamoDB   Lab 2-3
 GitHub pull request / merge ──> GitHub Actions ──OIDC──> AWS         Lab 4
 ```
@@ -34,7 +34,7 @@ access key and secret, region `ap-southeast-2`, output `json`, then check with
 **Windows:** run the commands below in **PowerShell** or **Git Bash** (not `cmd`).
 Everything else works the same on Windows, macOS and Linux.
 
-## Lab 1: Frontend (S3 + CloudFront)
+## Lab 1: Frontend (S3 website)
 
 1. Set `your_name` in `terraform.tfvars` to the `your_name` on your login card
    (e.g. `student07`). Own account: any lowercase name, 3-20 characters.
@@ -44,7 +44,7 @@ Everything else works the same on Windows, macOS and Linux.
    terraform plan
    terraform apply
    ```
-   CloudFront takes several minutes to deploy. Meanwhile:
+   While it runs:
 3. Edit the `EDIT ME` part of `app/src/App.jsx`, then preview:
    ```sh
    cd app
@@ -79,13 +79,12 @@ Everything else works the same on Windows, macOS and Linux.
    ```
    VITE_API_URL=https://abc123.execute-api.ap-southeast-2.amazonaws.com
    ```
-3. Rebuild, upload and refresh the CloudFront cache:
+3. Rebuild and upload:
    ```sh
    cd app
    npm run build
    cd ..
    aws s3 sync app/dist s3://$(terraform output -raw bucket_name) --delete
-   aws cloudfront create-invalidation --distribution-id $(terraform output -raw distribution_id) --paths "/*"
    ```
 4. ✅ Refresh the site: the visitor counter increases.
 
@@ -123,7 +122,9 @@ terraform destroy                    # removes the state bucket
 ```
 
 Then:
-- In the AWS console (region ap-southeast-2), check that S3, CloudFront, Lambda,
-  DynamoDB and API Gateway are empty.
+- Check nothing is left (an empty list `[]` means clean; it can take a minute to update):
+  ```sh
+  aws resourcegroupstaggingapi get-resources --region ap-southeast-2 --tag-filters Key=Owner,Values=YOUR_NAME --query "ResourceTagMappingList[].ResourceARN"
+  ```
 - Delete your lab access key in IAM.
 - Delete the `AWS_ROLE_ARN` variable in GitHub.

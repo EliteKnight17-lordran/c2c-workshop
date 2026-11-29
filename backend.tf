@@ -112,7 +112,7 @@ resource "aws_apigatewayv2_api" "counter" {
   # CORS (Lab 3): browsers block a page from calling an API on a different
   # domain unless the API says "I trust that page". We trust only our site.
   cors_configuration {
-    allow_origins = ["https://${aws_cloudfront_distribution.site.domain_name}"]
+    allow_origins = ["http://${aws_s3_bucket_website_configuration.site.website_endpoint}"]
     allow_methods = ["GET"]
   }
 }

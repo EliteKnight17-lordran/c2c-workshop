@@ -2,7 +2,7 @@
 #
 # Pull request -> checks only: fmt, validate, plan, test build. Nothing changes in AWS.
 # Merge to main -> apply Terraform, build the app with the live API URL,
-#                  upload it to S3 and refresh the CloudFront cache.
+#                  and upload it to the S3 website bucket.
 #
 # Like a test bench before you program the board: every change is checked
 # first, and only a merged change reaches the real hardware (AWS).
@@ -64,4 +64,3 @@ jobs:
       - if: github.event_name == 'push'
         run: |
           aws s3 sync app/dist "s3://$(terraform output -raw bucket_name)" --delete
-          aws cloudfront create-invalidation --distribution-id "$(terraform output -raw distribution_id)" --paths "/*"

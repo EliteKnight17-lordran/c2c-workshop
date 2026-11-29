@@ -3,17 +3,12 @@
 
 output "site_url" {
   description = "Open this in your browser (Lab 1)."
-  value       = "https://${aws_cloudfront_distribution.site.domain_name}"
+  value       = "http://${aws_s3_bucket_website_configuration.site.website_endpoint}"
 }
 
 output "bucket_name" {
   description = "Where the React build is uploaded with aws s3 sync."
   value       = aws_s3_bucket.site.bucket
-}
-
-output "distribution_id" {
-  description = "Needed to refresh the CloudFront cache (create-invalidation)."
-  value       = aws_cloudfront_distribution.site.id
 }
 
 output "api_url" {

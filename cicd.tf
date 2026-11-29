@@ -102,14 +102,6 @@ data "aws_iam_policy_document" "deploy_permissions" {
     resources = [aws_s3_bucket.site.arn, "${aws_s3_bucket.site.arn}/*"]
   }
 
-  # CloudFront IDs are random (e.g. E2ABC...), so they can't be scoped by
-  # name. Includes create-invalidation to refresh the cache.
-  statement {
-    sid       = "CloudFront"
-    actions   = ["cloudfront:*"]
-    resources = ["*"]
-  }
-
   statement {
     sid       = "CounterTable"
     actions   = ["dynamodb:*"]
