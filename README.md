@@ -27,12 +27,43 @@ Install and check each one:
 
 Then clone this repo and run `npm install` inside the `app` folder.
 
+**AWS console (for Lab 0):** accept the invitation email from AWS (check spam) and
+set your password before the workshop. No AWS account or card needed.
+
 **AWS login:** you'll get a login card at the workshop. Run `aws configure`, paste its
 access key and secret, region `ap-southeast-2`, output `json`, then check with
 `aws sts get-caller-identity`. (Using your own AWS account instead? Use your own keys.)
 
 **Windows:** run the commands below in **PowerShell** or **Git Bash** (not `cmd`).
 Everything else works the same on Windows, macOS and Linux.
+
+## Lab 0: Click it by hand (AWS console)
+
+First, build a website the manual way, so you know what Terraform automates later.
+Use the files in the `console-lab/` folder.
+
+1. Open `console-lab/index.html` in VS Code, change the `EDIT ME` part (your name), save.
+2. Sign in to the AWS console with your invitation login, then open the workshop
+   project's **AWS Console**. Top right: set the region to **Asia Pacific (Sydney)**.
+3. **Create a bucket:** search **S3** → **Create bucket**.
+   - Bucket name: `c2c-YOUR_NAME-handmade-` plus 4 random digits, e.g.
+     `c2c-student07-handmade-4821` (bucket names are unique worldwide).
+   - Untick **Block all public access**, tick the "I acknowledge..." box.
+   - **Create bucket**.
+4. **Upload:** open your bucket → **Upload** → **Add files** → pick
+   `console-lab/index.html` → **Upload**.
+5. **Turn on website hosting:** **Properties** tab → **Static website hosting** →
+   **Edit** → **Enable** → Index document: `index.html` → **Save changes**.
+6. **Let the public read it:** **Permissions** tab → **Bucket policy** → **Edit** →
+   paste `console-lab/bucket-policy.json`, replace `YOUR-BUCKET-NAME` with your
+   bucket name → **Save changes**.
+7. ✅ **Properties** tab → scroll to the bottom → open the **Bucket website endpoint**.
+   That's your site, live on AWS!
+8. **Delete it by hand:** go back to the bucket list, select your bucket →
+   **Empty** (type `permanently delete`) → then **Delete** (type the bucket name).
+
+Count the clicks. In Lab 1, Terraform builds the same kind of site in one command,
+the same way every time, and `terraform destroy` removes it in one more.
 
 ## Lab 1: Frontend (S3 website)
 
