@@ -19,7 +19,7 @@ GitHub pull request / merge ──> GitHub Actions ──OIDC──> AWS       c
 | 3 | 10 min | [backend/](backend/README.md#lab-3-connect-your-website-10-min) | Connect the page to the API (CORS) |
 | 4 | 30 min | [cicd/](cicd/README.md) | GitHub Actions that check every pull request and deploy every merge |
 
-In Labs 1, 2 and 4 you **create the `.tf` files yourself** and paste the code one
+In Labs 1, 2 and 4 you **create the files yourself** (the `.tf` files and, in Lab 4, the pipeline) and paste the code one
 block at a time from the guide, reading what each block does. Branches: `start`
 (you create the files) and `final` (all files done, for checking or catching up).
 

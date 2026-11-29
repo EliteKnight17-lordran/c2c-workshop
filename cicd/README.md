@@ -7,17 +7,18 @@ your page, open a pull request, read the plan, merge, and the pipeline deploys i
 Edit on a branch → Pull request → checks + plan → Merge → apply + build + upload → Site updated
 ```
 
-**Files in this folder**
+**What you create in this lab**
 
 | File | What it is | You... |
 |---|---|---|
-| `providers.tf`, `variables.tf` | Tools, region and settings | read them, don't change |
-| `terraform.tfvars` | Your values | edit |
-| `main.tf` | State bucket + the role GitHub logs in with | **create it** |
-| `outputs.tf` | What you copy into GitHub and the other folders | **create it** |
-| `../.github/workflows/deploy.yml` | The pipeline itself (given) | read it |
+| `cicd/providers.tf`, `cicd/variables.tf` | Tools, region and settings | read them, don't change |
+| `cicd/terraform.tfvars` | Your values | edit |
+| `cicd/main.tf` | State bucket + the role GitHub logs in with | **create it** (Step 2) |
+| `cicd/outputs.tf` | What you copy into GitHub and the other folders | **create it** (Step 2) |
+| `frontend/state.tf`, `backend/state.tf` | Where each project keeps its state | **create them** (Step 3) |
+| `.github/workflows/deploy.yml` | The pipeline itself | **create it** (Step 5) |
 
-This project is run **once, from your laptop**. Its own state stays on your
+The `cicd` project is run **once, from your laptop**. Its own state stays on your
 laptop (`cicd/terraform.tfstate`): keep it until cleanup.
 
 ## Step 1: Put your code on GitHub
@@ -35,6 +36,9 @@ git remote set-url origin https://github.com/YOUR-USERNAME/YOUR-REPO.git
 git push -u origin main
 ```
 
+(Downloaded the workshop as a zip instead of cloning? Run `git init` first, and
+use `git remote add origin ...` instead of `set-url`.)
+
 If git asks you to log in: on Windows a GitHub sign-in window opens; on a Mac,
 use a **personal access token** as the password (GitHub → Settings → Developer
 settings → Personal access tokens → Tokens (classic), with the `repo` and
@@ -43,8 +47,8 @@ settings → Personal access tokens → Tokens (classic), with the `repo` and
 `.gitignore` keeps state files, `node_modules/`, `dist/` and `.env` out of Git.
 Never commit keys.
 
-✅ In your repo's **Actions** tab, the first run shows as **skipped**: the
-pipeline stays off until Step 4.
+✅ Your code is on GitHub. The **Actions** tab is still empty: there is no
+pipeline yet. You write it in Step 5.
 
 ## Step 2: Create the CI/CD resources
 
@@ -308,9 +312,130 @@ terraform output -raw deploy_role_arn
 On GitHub, in your repo: **Settings → Secrets and variables → Actions →
 Variables → New repository variable**. Name: `AWS_ROLE_ARN`, value: what it printed.
 
-## Step 5: Turn on the pipeline
+## Step 5: Write the pipeline
 
-From the workshop folder:
+GitHub Actions runs every file in `.github/workflows/`. In VS Code, right-click
+the workshop folder → **New Folder** → `.github/workflows` (with the dot), then
+right-click `workflows` → **New File** → `deploy.yml`.
+
+**Pasting YAML:** indentation is part of the meaning, and only spaces are
+allowed. Click at the **very start of an empty line** before you paste each part.
+After pasting, every `- run:` and `- uses:` line under `steps:` must line up
+exactly. If VS Code shifted a part, select it and press `Shift+Tab` (or `Tab`)
+until it lines up.
+
+### Part 1: when it runs, and the tools it sets up
+
+```yaml
+# deploy.yml — Lab 4: the CI/CD pipeline.
+#
+# Pull request -> checks only: format, validate, plan, test build. Nothing changes in AWS.
+# Merge to main -> apply frontend/ and backend/, build the React app with the
+#                  live API address, upload it to the website bucket.
+#
+# Like a test bench before you program the board: every change is checked
+# first, and only a merged change reaches the real hardware (AWS).
+
+name: deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  id-token: write # lets GitHub get a short-lived AWS login (OIDC), no stored keys
+  contents: read
+
+concurrency: deploy # never run two deploys at once
+
+jobs:
+  deploy:
+    # The pipeline stays off until you save the AWS_ROLE_ARN repo variable
+    # (Lab 4). Before that, runs show as "skipped" instead of failing.
+    if: vars.AWS_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false # so terraform output -raw prints clean values
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/app/package-lock.json
+
+      - run: terraform fmt -check -recursive
+```
+
+- `on:` = the triggers: every **pull request**, and every **push to main** (a merge).
+- `id-token: write` lets the run ask GitHub for its ID card (Step 2, block 3).
+- `if: vars.AWS_ROLE_ARN != ''` keeps the pipeline off until Step 4 is done.
+- The `uses:` steps download your code and install the AWS login, Terraform and
+  Node.js on GitHub's server, the same tools you installed on your laptop.
+- `terraform fmt -check -recursive` fails the run if any `.tf` file isn't neatly
+  formatted: the first, cheapest check.
+
+### Part 2: the frontend
+
+```yaml
+      # 1. Frontend infrastructure (the website bucket)
+      - run: terraform -chdir=frontend init -input=false
+      - run: terraform -chdir=frontend validate
+      - run: terraform -chdir=frontend plan -input=false
+        if: github.event_name == 'pull_request'
+      - run: terraform -chdir=frontend apply -auto-approve -input=false
+        if: github.event_name == 'push'
+```
+
+- The same commands you ran by hand in Lab 1, with `-chdir=frontend` meaning
+  "run this in the frontend folder".
+- `if:` picks the command: a **pull request** only runs `plan` (a preview);
+  a **merge** runs `apply` (the real thing).
+
+### Part 3: the backend
+
+```yaml
+      # 2. Backend infrastructure (the API), told which website to trust
+      - run: echo "TF_VAR_site_url=$(terraform -chdir=frontend output -raw site_url)" >> "$GITHUB_ENV"
+      - run: terraform -chdir=backend init -input=false
+      - run: terraform -chdir=backend validate
+      - run: terraform -chdir=backend plan -input=false
+        if: github.event_name == 'pull_request'
+      - run: terraform -chdir=backend apply -auto-approve -input=false
+        if: github.event_name == 'push'
+```
+
+- First it reads the frontend's `site_url` and hands it to the backend as
+  `TF_VAR_site_url`: the same output-to-input you did by hand in Lab 3.
+
+### Part 4: build and upload the app
+
+```yaml
+      # 3. App (React): the API address is baked in at build time
+      - run: echo "VITE_API_URL=$(terraform -chdir=backend output -raw api_url)" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: frontend/app
+      - run: npm run build
+        working-directory: frontend/app
+
+      # 4. Deploy (merge to main only)
+      - if: github.event_name == 'push'
+        run: aws s3 sync frontend/app/dist "s3://$(terraform -chdir=frontend output -raw bucket_name)" --delete
+```
+
+- Lab 3 by hand, automated: read `api_url`, build the app with it, upload with
+  `aws s3 sync`. The upload only runs on a merge.
+
+Save. From the workshop folder, send everything to GitHub:
 
 ```sh
 cd ..
@@ -319,9 +444,9 @@ git commit -m "Lab 4: CI/CD"
 git push
 ```
 
-✅ In **Actions**, the run goes green: it applies `frontend` and `backend`,
-builds the app and uploads it. (`cicd/terraform.tfstate` is not committed, and
-that's correct.)
+✅ In **Actions**, the run goes green in about 1.5 minutes: it applies `frontend`
+and `backend`, builds the app and uploads it. (`cicd/terraform.tfstate` is not
+committed, and that's correct.)
 
 ## ✅ Checkpoint: change your page through a pull request
 
@@ -349,8 +474,11 @@ Only a reviewed, merged change reaches AWS.
 | Problem | Fix |
 |---|---|
 | `github_repo must look like "owner/repo"` | Use `owner/repo` only: no `https://`, no `.git` |
+| Actions shows nothing after Step 5 | The file must be exactly `.github/workflows/deploy.yml` (with the dot, `.yml`), committed and pushed |
+| Actions: "Invalid workflow file" or a YAML error | An indentation slip: compare the line it names with the guide; spaces only, no tabs |
+| Actions: run "skipped" | `AWS_ROLE_ARN` variable missing or misspelled (Step 4) |
 | Actions: `Not authorized to perform sts:AssumeRoleWithWebIdentity` | `github_repo` must match your repo exactly (capital letters too); fix it and `terraform apply` in `cicd` |
 | Actions fails at `terraform init` | `state.tf` missing or not committed in `frontend` or `backend` |
 | Actions fails at `npm ci` | `frontend/app/package-lock.json` is missing from the repo; commit it |
 | Push asks for a password | Use a personal access token (see Step 1) |
-| Fell behind | `git checkout final -- cicd/main.tf cicd/outputs.tf`, then continue at Step 2's `terraform apply` |
+| Fell behind | `git checkout final -- cicd/main.tf cicd/outputs.tf .github/workflows/deploy.yml` |
