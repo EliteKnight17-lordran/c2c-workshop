@@ -19,7 +19,7 @@ Install and check each one:
 
 | Tool | Check |
 |---|---|
-| AWS CLI v2, then `aws configure` | `aws sts get-caller-identity` |
+| AWS CLI v2 | `aws --version` |
 | Terraform 1.10 or newer | `terraform -version` |
 | Node.js LTS | `node -v` |
 | Git + a GitHub account | `git --version` |
@@ -27,12 +27,17 @@ Install and check each one:
 
 Then clone this repo and run `npm install` inside the `app` folder.
 
+**AWS login:** you'll get a login card at the workshop. Run `aws configure`, paste its
+access key and secret, region `ap-southeast-1`, output `json`, then check with
+`aws sts get-caller-identity`. (Using your own AWS account instead? Use your own keys.)
+
 **Windows:** run the commands below in **PowerShell** or **Git Bash** (not `cmd`).
 Everything else works the same on Windows, macOS and Linux.
 
 ## Lab 1: Frontend (S3 + CloudFront)
 
-1. Set `your_name` in `terraform.tfvars` (lowercase, 3-20 characters).
+1. Set `your_name` in `terraform.tfvars` to the `your_name` on your login card
+   (e.g. `student07`). Own account: any lowercase name, 3-20 characters.
 2. From the repo root:
    ```sh
    terraform init
@@ -96,7 +101,9 @@ Everything else works the same on Windows, macOS and Linux.
    uncomment the block, then run `terraform init -migrate-state` and answer `yes`.
 3. **Let GitHub into AWS without keys.** Fill in the `TODO (Lab 4)` blocks in
    `cicd.tf` and the `deploy_role_arn` output, set `github_repo = "owner/repo"` in
-   `terraform.tfvars`, then `terraform apply`. In GitHub: **Settings → Secrets and
+   `terraform.tfvars` (workshop login card: also uncomment
+   `create_github_oidc_provider = false`, because the speaker already made it),
+   then `terraform apply`. In GitHub: **Settings → Secrets and
    variables → Actions → Variables → New repository variable**, name `AWS_ROLE_ARN`,
    value `terraform output -raw deploy_role_arn`.
 4. **Turn on the pipeline.** Commit and push all your changes to `main`. Watch the
