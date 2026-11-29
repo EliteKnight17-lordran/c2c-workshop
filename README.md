@@ -126,5 +126,6 @@ Then:
   ```sh
   aws resourcegroupstaggingapi get-resources --region ap-southeast-2 --tag-filters Key=Owner,Values=YOUR_NAME --query "ResourceTagMappingList[].ResourceARN"
   ```
-- Delete your lab access key in IAM.
+- Workshop login card: nothing to do, the speaker deletes all workshop logins.
+  Own AWS account: delete your lab access key in IAM.
 - Delete the `AWS_ROLE_ARN` variable in GitHub.
