@@ -4,6 +4,22 @@ import { useEffect, useState } from "react";
 // It comes from app/.env on your laptop, or from the pipeline in Lab 4.
 const API_URL = import.meta.env.VITE_API_URL;
 
+// Ask the API for the count. On a busy shared account the API can briefly
+// refuse a call (too many at once), so try up to 3 times, half a second apart.
+async function fetchCount() {
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const response = await fetch(API_URL + "/count");
+      if (!response.ok) throw new Error("API answered " + response.status);
+      const data = await response.json();
+      return data.count;
+    } catch (err) {
+      if (attempt === 3) throw err; // give up and show the error
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+}
+
 export default function Counter() {
   const [count, setCount] = useState(null);
   const [error, setError] = useState(null);
@@ -12,12 +28,8 @@ export default function Counter() {
   useEffect(() => {
     if (!API_URL) return; // not connected yet (before Lab 3)
 
-    fetch(API_URL + "/count")
-      .then((response) => {
-        if (!response.ok) throw new Error("API answered " + response.status);
-        return response.json();
-      })
-      .then((data) => setCount(data.count))
+    fetchCount()
+      .then((value) => setCount(value))
       .catch((err) => setError(err.message));
   }, []);
 

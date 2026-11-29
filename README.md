@@ -66,6 +66,9 @@ Everything else works the same on Windows, macOS and Linux.
    ```sh
    curl $(terraform output -raw api_url)/count
    ```
+   Got `Internal Server Error` or `Too Many Requests`? The shared workshop account
+   runs at most 10 Lambda calls at the same moment. Wait a second and run it again.
+
    Optional unit test (no AWS needed): `pip install -r lambda/requirements-dev.txt`
    then `python -m pytest lambda/`.
 
