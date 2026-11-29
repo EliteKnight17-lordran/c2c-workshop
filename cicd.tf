@@ -64,11 +64,17 @@ data "aws_iam_policy_document" "deploy_trust" {
     }
 
     # ...and come from your repo (any branch or pull request).
-    # Exact match, capital letters included.
+    # Exact match, capital letters included. GitHub writes the repo in one of
+    # two ways, so we accept both:
+    #   older:  repo:owner/repo:...
+    #   newer:  repo:owner@12345/repo@67890:...  (account and repo ID numbers)
     condition {
       test     = "StringLike"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:*"]
+      values = [
+        "repo:${var.github_repo}:*",
+        "repo:${replace(var.github_repo, "/", "@*/")}@*:*",
+      ]
     }
   }
 }

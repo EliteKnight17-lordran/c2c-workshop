@@ -25,6 +25,11 @@ variable "github_repo" {
   description = "Lab 4: your GitHub repo as \"owner/repo\". Leave empty until Lab 4."
   type        = string
   default     = ""
+
+  validation {
+    condition     = var.github_repo == "" || can(regex("^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", var.github_repo))
+    error_message = "github_repo must look like \"owner/repo\", e.g. \"juandelacruz/c2c-workshop\" (no https://, no .git)."
+  }
 }
 
 variable "create_github_oidc_provider" {
