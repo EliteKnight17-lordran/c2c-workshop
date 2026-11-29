@@ -1,0 +1,20 @@
+# Never commit these. State files can hold secrets; the rest is rebuilt anyway.
+
+# Terraform: downloaded providers and state (state lives in S3 after Lab 4)
+.terraform/
+*.tfstate
+*.tfstate.*
+
+# Build output (Lambda zip, React build)
+build/
+dist/
+
+# Node.js packages (npm ci reinstalls them from package-lock.json)
+node_modules/
+
+# Your local settings, e.g. app/.env with VITE_API_URL
+.env
+
+# Python test leftovers
+__pycache__/
+.pytest_cache/

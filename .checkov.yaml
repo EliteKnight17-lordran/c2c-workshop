@@ -1,0 +1,43 @@
+# .checkov.yaml — security scanner settings (run: checkov -d .)
+#
+# Checkov compares our Terraform with production best practices. This is a
+# 3-hour, free-tier lab that is destroyed the same day, so we skip the checks
+# below ON PURPOSE. Each one says why. In real work, most would be "do it".
+framework:
+  - terraform
+  - github_actions
+skip-check:
+  # --- Cost: KMS keys cost USD 1/month each; AWS-managed encryption is already on ---
+  - CKV_AWS_119 # DynamoDB customer-managed KMS key
+  - CKV_AWS_158 # log group KMS key
+  - CKV_AWS_145 # S3 KMS key (S3 already encrypts with SSE-S3 by default)
+  - CKV_AWS_173 # Lambda env var KMS key (TABLE_NAME is not a secret)
+  # --- Extras a same-day lab doesn't need ---
+  - CKV_AWS_28  # DynamoDB backups: the table is deleted at cleanup
+  - CKV_AWS_338 # 1-year log retention: we keep 3 days on purpose
+  - CKV_AWS_18  # S3 access logs would need another bucket
+  - CKV_AWS_86  # CloudFront access logs, same reason
+  - CKV_AWS_76  # API Gateway access logs, same reason
+  - CKV_AWS_144 # S3 cross-region replication
+  - CKV_AWS_21  # versioning on the site bucket: the app is rebuilt from Git anyway
+  - CKV2_AWS_61 # S3 lifecycle rules
+  - CKV2_AWS_62 # S3 event notifications
+  - CKV_AWS_50  # Lambda X-Ray tracing
+  - CKV_AWS_116 # Lambda dead-letter queue: API calls are synchronous, nothing to retry
+  - CKV_AWS_272 # Lambda code signing
+  - CKV_AWS_117 # Lambda in a VPC: it only talks to DynamoDB; a VPC would need a NAT/endpoint
+  - CKV_AWS_310 # CloudFront origin failover needs a second bucket
+  - CKV_AWS_374 # geo restriction: the site is meant for everyone
+  # --- Paid add-ons or a custom domain ---
+  - CKV_AWS_68  # WAF (paid)
+  - CKV2_AWS_47 # WAF rule for Log4j (needs WAF)
+  - CKV2_AWS_42 # custom TLS certificate needs your own domain
+  - CKV_AWS_174 # TLS 1.2 minimum can't be set on the default *.cloudfront.net certificate
+  # --- Would break the lab ---
+  - CKV_AWS_115 # Lambda reserved concurrency fails on new accounts (limit 10); the API throttle caps cost instead
+  - CKV_AWS_309 # GET /count is public by design (no login); throttled in backend.tf
+  # --- Deploy role (cicd.tf): CloudFront distribution and HTTP API IDs are random,
+  #     so those statements can't be scoped by name. Everything else is scoped to c2c-<name>-*.
+  - CKV_AWS_111
+  - CKV_AWS_356
+  - CKV_AWS_109

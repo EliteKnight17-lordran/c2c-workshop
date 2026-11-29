@@ -1,0 +1,4 @@
+# Only for running the unit test on your laptop. Lambda already includes boto3.
+boto3
+moto[dynamodb]
+pytest

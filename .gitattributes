@@ -1,0 +1,4 @@
+# Keep Unix line endings on every OS. Otherwise Git on Windows turns
+# lambda/app.py into CRLF, the zip fingerprint changes, and Terraform
+# redeploys the Lambda function for no reason.
+* text=auto eol=lf
