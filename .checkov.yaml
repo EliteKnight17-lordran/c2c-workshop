@@ -34,9 +34,10 @@ skip-check:
   - CKV2_AWS_42 # custom TLS certificate needs your own domain
   - CKV_AWS_174 # TLS 1.2 minimum can't be set on the default *.cloudfront.net certificate
   # --- Would break the lab ---
-  - CKV_AWS_54  # Plan B: the site bucket is a public website (read-only GetObject policy)
-  - CKV_AWS_56  # Plan B: same reason
-  - CKV2_AWS_6  # Plan B: same reason (the bucket HAS a public access block; it allows the policy)
+  - CKV_AWS_54  # website bucket: the site bucket is a public website (read-only GetObject policy)
+  - CKV_AWS_56  # website bucket: same reason
+  - CKV2_AWS_6  # website bucket: same reason (the bucket HAS a public access block; it allows the policy)
+  - CKV_AWS_70  # website bucket policy lets anyone (Principal "*") read files: the point of a public website
   - CKV_AWS_115 # Lambda reserved concurrency fails on new accounts (limit 10); the API throttle caps cost instead
   - CKV_AWS_309 # GET /count is public by design (no login); throttled in backend.tf
   # --- Deploy role (cicd.tf): CloudFront distribution and HTTP API IDs are random,

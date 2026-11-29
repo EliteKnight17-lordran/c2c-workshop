@@ -1,8 +1,8 @@
 # deploy.yml — Lab 4: the CI/CD pipeline.
 #
-# Pull request -> checks only: fmt, validate, plan, test build. Nothing changes in AWS.
-# Merge to main -> apply Terraform, build the app with the live API URL,
-#                  and upload it to the S3 website bucket.
+# Pull request -> checks only: format, validate, plan, test build. Nothing changes in AWS.
+# Merge to main -> apply frontend/ and backend/, build the React app with the
+#                  live API address, upload it to the website bucket.
 #
 # Like a test bench before you program the board: every change is checked
 # first, and only a merged change reaches the real hardware (AWS).
@@ -15,7 +15,7 @@ on:
     branches: [main]
 
 permissions:
-  id-token: write # lets GitHub get a short-lived AWS token (OIDC), no stored keys
+  id-token: write # lets GitHub get a short-lived AWS login (OIDC), no stored keys
   contents: read
 
 concurrency: deploy # never run two deploys at once
@@ -23,7 +23,7 @@ concurrency: deploy # never run two deploys at once
 jobs:
   deploy:
     # The pipeline stays off until you save the AWS_ROLE_ARN repo variable
-    # (Lab 4, step 3). Before that, runs show as "skipped" instead of failing.
+    # (Lab 4). Before that, runs show as "skipped" instead of failing.
     if: vars.AWS_ROLE_ARN != ''
     runs-on: ubuntu-latest
     steps:
@@ -42,25 +42,34 @@ jobs:
         with:
           node-version: lts/*
           cache: npm
-          cache-dependency-path: app/package-lock.json
+          cache-dependency-path: frontend/app/package-lock.json
 
-      # 1. Infrastructure (Terraform)
-      - run: terraform init -input=false
-      - run: terraform fmt -check
-      - run: terraform validate
-      - run: terraform plan -input=false
+      - run: terraform fmt -check -recursive
+
+      # 1. Frontend infrastructure (the website bucket)
+      - run: terraform -chdir=frontend init -input=false
+      - run: terraform -chdir=frontend validate
+      - run: terraform -chdir=frontend plan -input=false
         if: github.event_name == 'pull_request'
-      - run: terraform apply -auto-approve -input=false
+      - run: terraform -chdir=frontend apply -auto-approve -input=false
         if: github.event_name == 'push'
 
-      # 2. App (React): the API URL is baked in at build time
-      - run: echo "VITE_API_URL=$(terraform output -raw api_url)" >> "$GITHUB_ENV"
-      - run: npm ci
-        working-directory: app
-      - run: npm run build
-        working-directory: app
+      # 2. Backend infrastructure (the API), told which website to trust
+      - run: echo "TF_VAR_site_url=$(terraform -chdir=frontend output -raw site_url)" >> "$GITHUB_ENV"
+      - run: terraform -chdir=backend init -input=false
+      - run: terraform -chdir=backend validate
+      - run: terraform -chdir=backend plan -input=false
+        if: github.event_name == 'pull_request'
+      - run: terraform -chdir=backend apply -auto-approve -input=false
+        if: github.event_name == 'push'
 
-      # 3. Deploy (merge to main only)
+      # 3. App (React): the API address is baked in at build time
+      - run: echo "VITE_API_URL=$(terraform -chdir=backend output -raw api_url)" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: frontend/app
+      - run: npm run build
+        working-directory: frontend/app
+
+      # 4. Deploy (merge to main only)
       - if: github.event_name == 'push'
-        run: |
-          aws s3 sync app/dist "s3://$(terraform output -raw bucket_name)" --delete
+        run: aws s3 sync frontend/app/dist "s3://$(terraform -chdir=frontend output -raw bucket_name)" --delete
