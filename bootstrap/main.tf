@@ -32,7 +32,7 @@ variable "your_name" {
 variable "region" {
   description = "Must match the region of the main project."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 provider "aws" {

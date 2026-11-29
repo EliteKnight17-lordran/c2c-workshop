@@ -16,9 +16,9 @@ variable "your_name" {
 }
 
 variable "region" {
-  description = "AWS region to build in. Singapore is the closest region to the Philippines."
+  description = "AWS region to build in. Sydney: the region the workshop account allows. On your own account, Singapore (ap-southeast-1) is closest to the Philippines."
   type        = string
-  default     = "ap-southeast-1"
+  default     = "ap-southeast-2"
 }
 
 variable "github_repo" {

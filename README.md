@@ -28,7 +28,7 @@ Install and check each one:
 Then clone this repo and run `npm install` inside the `app` folder.
 
 **AWS login:** you'll get a login card at the workshop. Run `aws configure`, paste its
-access key and secret, region `ap-southeast-1`, output `json`, then check with
+access key and secret, region `ap-southeast-2`, output `json`, then check with
 `aws sts get-caller-identity`. (Using your own AWS account instead? Use your own keys.)
 
 **Windows:** run the commands below in **PowerShell** or **Git Bash** (not `cmd`).
@@ -74,7 +74,7 @@ Everything else works the same on Windows, macOS and Linux.
 1. Fill in the `TODO (Lab 3)` CORS block in `backend.tf`, then `terraform apply`.
 2. Create `app/.env` with one line (use your own `api_url` output):
    ```
-   VITE_API_URL=https://abc123.execute-api.ap-southeast-1.amazonaws.com
+   VITE_API_URL=https://abc123.execute-api.ap-southeast-2.amazonaws.com
    ```
 3. Rebuild, upload and refresh the CloudFront cache:
    ```sh
@@ -120,7 +120,7 @@ terraform destroy                    # removes the state bucket
 ```
 
 Then:
-- In the AWS console (region ap-southeast-1), check that S3, CloudFront, Lambda,
+- In the AWS console (region ap-southeast-2), check that S3, CloudFront, Lambda,
   DynamoDB and API Gateway are empty.
 - Delete your lab access key in IAM.
 - Delete the `AWS_ROLE_ARN` variable in GitHub.

@@ -23,7 +23,7 @@ TABLE = "test-counter"
 @pytest.fixture
 def fake_table(monkeypatch):
     # Fake settings, so nothing can ever reach a real AWS account.
-    monkeypatch.setenv("AWS_DEFAULT_REGION", "ap-southeast-1")
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "ap-southeast-2")
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
     monkeypatch.setenv("TABLE_NAME", TABLE)

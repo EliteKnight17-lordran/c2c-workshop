@@ -15,7 +15,7 @@
 #   backend "s3" {
 #     bucket       = "c2c-YOURNAME-tfstate-123456789012" # from the bootstrap output
 #     key          = "c2c/terraform.tfstate"
-#     region       = "ap-southeast-1"
+#     region       = "ap-southeast-2"
 #     encrypt      = true
 #     use_lockfile = true # a lock file in S3 stops two applies running at once
 #   }
