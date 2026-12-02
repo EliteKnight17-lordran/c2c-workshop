@@ -1,10 +1,11 @@
 # Lab 4: CI/CD with GitHub Actions (30 min)
 
 **Goal:** after this lab, nobody runs `terraform apply` from a laptop. You change
-your page, open a pull request, read the plan, merge, and the pipeline deploys it.
+your page, open a pull request, read the plan, merge, **approve**, and the
+pipeline deploys it.
 
 ```
-Edit on a branch → Pull request → checks + plan → Merge → apply + build + upload → Site updated
+Edit on a branch → Pull request → checks + plan → Merge → plan again → you click Approve → apply + build + upload → Site updated
 ```
 
 **What you create in this lab**
@@ -302,7 +303,7 @@ cd ../backend
 terraform init -migrate-state
 ```
 
-## Step 4: Give GitHub the role
+## Step 4: Give GitHub the role, and an "Approve" button
 
 ```sh
 cd ../cicd
@@ -312,29 +313,56 @@ terraform output -raw deploy_role_arn
 On GitHub, in your repo: **Settings → Secrets and variables → Actions →
 Variables → New repository variable**. Name: `AWS_ROLE_ARN`, value: what it printed.
 
+Then the approval gate. Still in **Settings**: **Environments → New environment**
+→ name it `production` (all lowercase) → **Configure environment** → tick
+**Required reviewers** → type your GitHub username and pick yourself → **Save
+protection rules**.
+
+- An **environment** is GitHub's name for "a place we deploy to". A required
+  reviewer means any job that deploys to `production` **stops and waits** until
+  that person clicks **Approve**.
+- Skip this and the pipeline still works, but it applies without asking.
+- Leave **Prevent self-review** unticked: in this lab you are the only reviewer,
+  so you must be allowed to approve your own deploys.
+- No **Required reviewers** option? Your repo is private. On a free GitHub
+  account this only works on **public** repos (Step 1).
+
 ## Step 5: Write the pipeline
 
 GitHub Actions runs every file in `.github/workflows/`. In VS Code, right-click
 the workshop folder → **New Folder** → `.github/workflows` (with the dot), then
 right-click `workflows` → **New File** → `deploy.yml`.
 
+The pipeline has **two jobs** (stages), like two stations on a line:
+
+```
+plan  ──(you click Approve)──▶  apply
+```
+
+- **plan** runs on every pull request and every merge. It saves the plan to a
+  file and changes nothing.
+- **apply** runs only after a merge, waits for your approval, then applies
+  **exactly the plan you read**, not a fresh one.
+
 **Pasting YAML:** indentation is part of the meaning, and only spaces are
 allowed. Click at the **very start of an empty line** before you paste each part.
 After pasting, every `- run:` and `- uses:` line under `steps:` must line up
-exactly. If VS Code shifted a part, select it and press `Shift+Tab` (or `Tab`)
-until it lines up.
+exactly, and `plan:` and `apply:` must line up with each other. If VS Code
+shifted a part, select it and press `Shift+Tab` (or `Tab`) until it lines up.
 
-### Part 1: when it runs, and the tools it sets up
+### Part 1: when it runs, and the tools the plan job sets up
 
 ```yaml
-# deploy.yml — Lab 4: the CI/CD pipeline.
+# deploy.yml — Lab 4: the CI/CD pipeline, in two stages.
 #
-# Pull request -> checks only: format, validate, plan, test build. Nothing changes in AWS.
-# Merge to main -> apply frontend/ and backend/, build the React app with the
-#                  live API address, upload it to the website bucket.
+# Stage 1 "plan"  -> runs on every pull request AND every merge to main:
+#                    format, validate, plan, test build. Nothing changes in AWS.
+# Stage 2 "apply" -> merge to main only, and only after a person clicks
+#                    "Approve" on GitHub. It applies EXACTLY the plan from stage 1,
+#                    builds the React app with the live API address and uploads it.
 #
-# Like a test bench before you program the board: every change is checked
-# first, and only a merged change reaches the real hardware (AWS).
+# Like a test bench before you program the board: the plan is the simulation
+# report, and someone signs it off before the real hardware (AWS) is touched.
 
 name: deploy
 
@@ -350,7 +378,10 @@ permissions:
 concurrency: deploy # never run two deploys at once
 
 jobs:
-  deploy:
+  # ---------------------------------------------------------------------------
+  # Stage 1: PLAN — a preview of what would change. Safe to run any time.
+  # ---------------------------------------------------------------------------
+  plan:
     # The pipeline stays off until you save the AWS_ROLE_ARN repo variable
     # (Lab 4). Before that, runs show as "skipped" instead of failing.
     if: vars.AWS_ROLE_ARN != ''
@@ -384,56 +415,141 @@ jobs:
 - `terraform fmt -check -recursive` fails the run if any `.tf` file isn't neatly
   formatted: the first, cheapest check.
 
-### Part 2: the frontend
+### Part 2: plan the frontend and the backend
 
 ```yaml
-      # 1. Frontend infrastructure (the website bucket)
+      # 1. Frontend: plan, and SAVE the plan to a file called tfplan
       - run: terraform -chdir=frontend init -input=false
       - run: terraform -chdir=frontend validate
-      - run: terraform -chdir=frontend plan -input=false
-        if: github.event_name == 'pull_request'
-      - run: terraform -chdir=frontend apply -auto-approve -input=false
-        if: github.event_name == 'push'
-```
+      - run: terraform -chdir=frontend plan -input=false -out=tfplan
 
-- The same commands you ran by hand in Lab 1, with `-chdir=frontend` meaning
-  "run this in the frontend folder".
-- `if:` picks the command: a **pull request** only runs `plan` (a preview);
-  a **merge** runs `apply` (the real thing).
-
-### Part 3: the backend
-
-```yaml
-      # 2. Backend infrastructure (the API), told which website to trust
+      # 2. Backend: told which website to trust, then plan and save
       - run: echo "TF_VAR_site_url=$(terraform -chdir=frontend output -raw site_url)" >> "$GITHUB_ENV"
       - run: terraform -chdir=backend init -input=false
       - run: terraform -chdir=backend validate
-      - run: terraform -chdir=backend plan -input=false
-        if: github.event_name == 'pull_request'
-      - run: terraform -chdir=backend apply -auto-approve -input=false
-        if: github.event_name == 'push'
+      - run: terraform -chdir=backend plan -input=false -out=tfplan
+
+      # 3. Show both plans on the run's summary page, where you click "Approve"
+      - name: Show the plans on the summary page
+        run: |
+          {
+            echo "## Frontend plan"
+            echo '```'
+            terraform -chdir=frontend show -no-color tfplan
+            echo '```'
+            echo "## Backend plan"
+            echo '```'
+            terraform -chdir=backend show -no-color tfplan
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 ```
 
-- First it reads the frontend's `site_url` and hands it to the backend as
-  `TF_VAR_site_url`: the same output-to-input you did by hand in Lab 3.
+- The same commands you ran by hand in Labs 1 and 3, with `-chdir=frontend`
+  meaning "run this in the frontend folder".
+- `-out=tfplan` **saves** the plan to a file. Later, `apply` uses this file, so
+  what gets built is exactly what you reviewed.
+- Before the backend plan, it reads the frontend's `site_url` and hands it to
+  the backend as `TF_VAR_site_url`: the same output-to-input you did in Lab 3.
+- The last step copies both plans to the run's **summary page**, so you can
+  read them right next to the Approve button.
 
-### Part 4: build and upload the app
+### Part 3: test build, and hand the plans over
 
 ```yaml
-      # 3. App (React): the API address is baked in at build time
+      # 4. Test build of the React app: catches typos before anyone approves
       - run: echo "VITE_API_URL=$(terraform -chdir=backend output -raw api_url)" >> "$GITHUB_ENV"
       - run: npm ci
         working-directory: frontend/app
       - run: npm run build
         working-directory: frontend/app
 
-      # 4. Deploy (merge to main only)
+      # 5. Hand the saved plans to stage 2 (merge to main only).
+      #    The Lambda zip goes too: the backend plan points at it.
       - if: github.event_name == 'push'
-        run: aws s3 sync frontend/app/dist "s3://$(terraform -chdir=frontend output -raw bucket_name)" --delete
+        uses: actions/upload-artifact@v7
+        with:
+          name: plans
+          path: |
+            frontend/tfplan
+            backend/tfplan
+            backend/build/lambda.zip
+          retention-days: 1 # plans go stale quickly; don't keep them around
 ```
 
-- Lab 3 by hand, automated: read `api_url`, build the app with it, upload with
-  `aws s3 sync`. The upload only runs on a merge.
+- A test build of the React app, so a typo fails here and never reaches AWS.
+- Each job runs on a fresh, empty server. `upload-artifact` packs the saved plans
+  (and the Lambda zip the backend plan points at) so the apply job can use them.
+
+### Part 4: the apply job
+
+Paste this at the very start of an empty line, then check that `apply:` lines up
+with `plan:` (two spaces in), not with the `- run:` lines.
+
+```yaml
+  # ---------------------------------------------------------------------------
+  # Stage 2: APPLY — waits for a human "Approve" click, then changes AWS.
+  # ---------------------------------------------------------------------------
+  apply:
+    needs: plan # only after stage 1 passed
+    if: github.event_name == 'push'
+    # The "production" environment has a required reviewer (set up in Step 4),
+    # so this job pauses with a "Review deployments" button until you approve.
+    environment: production
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ap-southeast-2
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_wrapper: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: frontend/app/package-lock.json
+
+      # Get back the exact plans you approved
+      - uses: actions/download-artifact@v8
+        with:
+          name: plans
+
+      # 1. Apply the saved plans. No -auto-approve needed: applying a saved
+      #    plan file never asks, because you already approved it on GitHub.
+      - run: terraform -chdir=frontend init -input=false
+      - run: terraform -chdir=frontend apply -input=false tfplan
+      - run: terraform -chdir=backend init -input=false
+      - run: terraform -chdir=backend apply -input=false tfplan
+
+      # 2. App (React): the API address is baked in at build time
+      - run: echo "VITE_API_URL=$(terraform -chdir=backend output -raw api_url)" >> "$GITHUB_ENV"
+      - run: npm ci
+        working-directory: frontend/app
+      - run: npm run build
+        working-directory: frontend/app
+
+      # 3. Upload the built site to the website bucket
+      - run: aws s3 sync frontend/app/dist "s3://$(terraform -chdir=frontend output -raw bucket_name)" --delete
+```
+
+- `needs: plan` = only after the plan job passed. `if:` = only on a merge, never
+  on a pull request.
+- `environment: production` is what makes it stop and wait for your Approve
+  click (Step 4).
+- `terraform apply tfplan` applies the saved plan. No `-auto-approve`: you
+  approved it on GitHub instead.
+- `retention-days: 1`: the saved plans are deleted after a day. Approve the
+  same day, or re-run the workflow for a fresh plan.
+- Your repo is public, so anyone can read the plans on the summary page. They
+  show resource names and your AWS account ID, which is fine for this lab. Real
+  teams keep repos with plans private.
+- Then Lab 3 by hand, automated: read `api_url`, build the app with it, upload
+  with `aws s3 sync`.
 
 Save. From the workshop folder, send everything to GitHub:
 
@@ -444,9 +560,13 @@ git commit -m "Lab 4: CI/CD"
 git push
 ```
 
-✅ In **Actions**, the run goes green in about 1.5 minutes: it applies `frontend`
-and `backend`, builds the app and uploads it. (`cicd/terraform.tfstate` is not
-committed, and that's correct.)
+In **Actions**, open the run. The **plan** job goes green in about a minute and
+**apply** shows *Waiting*. Click **Review deployments**, scroll the summary to
+read the plans, then tick `production` → **Approve and deploy**.
+
+✅ About a minute later **apply** is green: it applied `frontend` and `backend`,
+built the app and uploaded it. (`cicd/terraform.tfstate` is not committed, and
+that's correct.)
 
 ## ✅ Checkpoint: change your page through a pull request
 
@@ -462,12 +582,18 @@ git push -u origin update-bio
 ```
 
 On GitHub: **Compare & pull request** → **Create pull request**. Watch the checks:
-the pipeline runs `plan` and a test build, but changes **nothing** in AWS. Read
-the plan in the run's log. Then **Merge pull request** and watch the second run
-deploy it. Refresh your site: the new bio is live.
+only the **plan** job runs (plan + test build), and it changes **nothing** in
+AWS. **apply** shows as skipped. Read the plan on the run's summary page.
 
-**Teaching point:** a pull request is a test bench before you program the board.
-Only a reviewed, merged change reaches AWS.
+Then **Merge pull request**. The new run plans again, then waits for you. Read
+the plan, click **Review deployments → Approve and deploy**, and refresh your
+site when it's green: the new bio is live.
+
+Want to see the brake work? On the next merge click **Reject** instead: the run
+stops and AWS is untouched.
+
+**Teaching point:** the plan is your simulation report. Nothing reaches the real
+hardware (AWS) until a person has read it and signed it off.
 
 ## If something goes wrong
 
@@ -477,6 +603,11 @@ Only a reviewed, merged change reaches AWS.
 | Actions shows nothing after Step 5 | The file must be exactly `.github/workflows/deploy.yml` (with the dot, `.yml`), committed and pushed |
 | Actions: "Invalid workflow file" or a YAML error | An indentation slip: compare the line it names with the guide; spaces only, no tabs |
 | Actions: run "skipped" | `AWS_ROLE_ARN` variable missing or misspelled (Step 4) |
+| `apply` runs without waiting for approval | The environment must be named exactly `production`, with you as a **Required reviewer** (Step 4) |
+| `apply` waits but there's no Approve button for you | Add yourself as the reviewer of `production` (Step 4); only the listed reviewers can approve |
+| `apply` fails with `Saved plan is stale` | Something changed AWS after the plan ran. Re-run the whole workflow (**Re-run all jobs**) and approve the new plan |
+| Other runs sit in *Pending*, or show as *Cancelled* | One run is waiting for your approval and `concurrency: deploy` lets only one run at a time. Only the newest waiting run is kept: GitHub cancels older waiting ones. Approve or reject the first run, then re-run the one you need |
+| `apply` fails at *Download artifact*: `Artifact not found` | The saved plans are kept for 1 day only. **Re-run all jobs** and approve the new plan |
 | Actions: `Not authorized to perform sts:AssumeRoleWithWebIdentity` | `github_repo` must match your repo exactly (capital letters too); fix it and `terraform apply` in `cicd` |
 | Actions fails at `terraform init` | `state.tf` missing or not committed in `frontend` or `backend` |
 | Actions fails at `npm ci` | `frontend/app/package-lock.json` is missing from the repo; commit it |

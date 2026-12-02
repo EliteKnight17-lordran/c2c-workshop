@@ -68,6 +68,7 @@ Check nothing is left (an empty list `[]` means clean; it can take a minute):
 aws resourcegroupstaggingapi get-resources --region ap-southeast-2 --tag-filters Key=Owner,Values=YOUR_NAME --query "ResourceTagMappingList[].ResourceARN"
 ```
 
-Then delete the `AWS_ROLE_ARN` variable in GitHub. Workshop login card: nothing
+Then, in your GitHub repo's **Settings**, delete the `AWS_ROLE_ARN` variable
+(Secrets and variables → Actions) and the `production` environment (Environments). Workshop login card: nothing
 else to do, the speaker deletes all workshop logins. Own AWS account: delete your
 lab access key in IAM.
