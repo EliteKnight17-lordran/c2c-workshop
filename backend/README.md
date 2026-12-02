@@ -287,10 +287,12 @@ Type `yes`. In about 45 seconds: ✅ `Apply complete! Resources: 10 added` and y
 Run this **twice**:
 
 ```sh
-curl $(terraform output -raw api_url)/count
+curl "$(terraform output -raw api_url)/count"
 ```
 
-(Windows PowerShell: type `curl.exe` instead of `curl`.)
+Windows PowerShell: type `curl.exe` instead of `curl`, and keep the double
+quotes. Without them PowerShell splits the address and `/count` into two pieces,
+and curl calls the wrong address (`{"message":"Not Found"}`).
 
 ✅ `{"count": 1}`, then `{"count": 2}`. Your function ran in a tiny VM that AWS
 started just for your request.

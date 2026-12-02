@@ -313,6 +313,11 @@ terraform output -raw deploy_role_arn
 On GitHub, in your repo: **Settings → Secrets and variables → Actions →
 Variables → New repository variable**. Name: `AWS_ROLE_ARN`, value: what it printed.
 
+Use the **Variables** tab, not **Secrets**: GitHub opens on Secrets, and the
+pipeline only reads Variables. The role ARN is not a password, just the role's
+address. To log in, GitHub also needs a signed ID card that only runs from
+*your* repo can get, and the role's trust policy (Block 3) checks it.
+
 Then the approval gate. Still in **Settings**: **Environments → New environment**
 → name it `production` (all lowercase) → **Configure environment** → tick
 **Required reviewers** → type your GitHub username and pick yourself → **Save
@@ -412,6 +417,10 @@ jobs:
 - `if: vars.AWS_ROLE_ARN != ''` keeps the pipeline off until Step 4 is done.
 - The `uses:` steps download your code and install the AWS login, Terraform and
   Node.js on GitHub's server, the same tools you installed on your laptop.
+- `configure-aws-credentials` is the login: it shows AWS the run's ID card plus
+  your `AWS_ROLE_ARN`. AWS checks the card (Block 2) and your repo name (Block 3),
+  then hands back keys that expire in about an hour. That's the `***` you see in
+  the logs: real keys, but temporary, and never stored in GitHub.
 - `terraform fmt -check -recursive` fails the run if any `.tf` file isn't neatly
   formatted: the first, cheapest check.
 
@@ -551,10 +560,12 @@ with `plan:` (two spaces in), not with the `- run:` lines.
 - Then Lab 3 by hand, automated: read `api_url`, build the app with it, upload
   with `aws s3 sync`.
 
-Save. From the workshop folder, send everything to GitHub:
+Save. From the workshop folder, tidy the Terraform files, then send everything
+to GitHub:
 
 ```sh
 cd ..
+terraform fmt -recursive   # tidy first: the pipeline's first check fails on untidy files
 git add -A
 git commit -m "Lab 4: CI/CD"
 git push
@@ -602,7 +613,9 @@ hardware (AWS) until a person has read it and signed it off.
 | `github_repo must look like "owner/repo"` | Use `owner/repo` only: no `https://`, no `.git` |
 | Actions shows nothing after Step 5 | The file must be exactly `.github/workflows/deploy.yml` (with the dot, `.yml`), committed and pushed |
 | Actions: "Invalid workflow file" or a YAML error | An indentation slip: compare the line it names with the guide; spaces only, no tabs |
-| Actions: run "skipped" | `AWS_ROLE_ARN` variable missing or misspelled (Step 4) |
+| Actions: run "skipped" | `AWS_ROLE_ARN` variable missing or misspelled, or saved under **Secrets** instead of **Variables** (Step 4) |
+| `upload-artifact` fails: `an artifact with this name already exists` | A part was pasted twice (usually Part 3). In `deploy.yml`, keep only one `# 4. Test build` and one `# 5. Hand the saved plans` block, then commit and push |
+| Actions fails at `terraform fmt -check` | A file isn't tidy (often a leftover space in `cicd/terraform.tfvars`). Run `terraform fmt -recursive` in the workshop folder, commit, push |
 | `apply` runs without waiting for approval | The environment must be named exactly `production`, with you as a **Required reviewer** (Step 4) |
 | `apply` waits but there's no Approve button for you | Add yourself as the reviewer of `production` (Step 4); only the listed reviewers can approve |
 | `apply` fails with `Saved plan is stale` | Something changed AWS after the plan ran. Re-run the whole workflow (**Re-run all jobs**) and approve the new plan |
